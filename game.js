@@ -135,6 +135,7 @@ class Ship {
     this.invincible    = 3;
     this.shootCooldown = 0;
     this.tripleTimer   = 0;   // segundos restantes de disparo triple
+    if (this.bombs === undefined) this.bombs = 0;   // bomba nova: sobrevive a muerte y niveles
     this.dead          = false;
   }
 
@@ -249,11 +250,15 @@ class Particle {
 
 // ── Power-up: disparo triple ──────────────────────────────────────────────────
 const TRIPLE_COLOR = '#00e5ff';   // cian: distingue el ítem y su temporizador de lo blanco
+const NOVA_COLOR   = '#ff4de1';   // magenta: ítem de bomba nova
+const BOMB_CHANCE  = 0.12;        // probabilidad de que una familia suelte bomba en vez de triple
 
 class PowerUp {
-  constructor(x, y) {
+  // kind: 'triple' | 'nova'
+  constructor(x, y, kind = 'triple') {
     this.x = x;
     this.y = y;
+    this.kind = kind;
     this.radius = 10;
     this.ttl = 8;          // segundos antes de desaparecer si no se recoge
     this.dead = false;
@@ -270,8 +275,9 @@ class PowerUp {
 
     ctx.save();
     ctx.translate(this.x, this.y);
-    ctx.strokeStyle = TRIPLE_COLOR;
-    ctx.fillStyle   = TRIPLE_COLOR;
+    const color = this.kind === 'nova' ? NOVA_COLOR : TRIPLE_COLOR;
+    ctx.strokeStyle = color;
+    ctx.fillStyle   = color;
     ctx.lineWidth   = 1.5;
 
     ctx.beginPath();
@@ -282,7 +288,7 @@ class PowerUp {
     ctx.font         = 'bold 11px monospace';
     ctx.textAlign    = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('x3', 0, 0.5);
+    ctx.fillText(this.kind === 'nova' ? 'N' : 'x3', 0, 0.5);
 
     ctx.restore();
   }
@@ -293,6 +299,7 @@ let ship, bullets, asteroids, particles, powerups;
 let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
+let shockwaves;   // anillos visuales de la bomba nova: { x, y, ttl, life }
 
 function spawnAsteroids(count) {
   const SAFE_DIST = 130;
@@ -312,6 +319,7 @@ function initGame() {
   asteroids = [];
   particles = [];
   powerups  = [];
+  shockwaves = [];
   score  = 0;
   lives  = 3;
   level  = 1;
@@ -323,12 +331,24 @@ function nextLevel() {
   level++;
   bullets   = [];
   particles = [];
+  shockwaves = [];
   ship.reset();
   spawnAsteroids(3 + level);
 }
 
 function explode(x, y, count = 8) {
   for (let i = 0; i < count; i++) particles.push(new Particle(x, y));
+}
+
+// Bomba nova: destruye todos los asteroides vivos (sin fragmentar ni soltar ítems)
+function detonateNova() {
+  ship.bombs = 0;
+  for (const a of asteroids) {
+    score += POINTS[a.size];
+    explode(a.x, a.y, a.size * 5);
+  }
+  asteroids = [];
+  shockwaves.push({ x: ship.x, y: ship.y, ttl: 0.4, life: 0.4 });
 }
 
 function killShip() {
@@ -345,6 +365,9 @@ function killShip() {
 
 // ── Update ────────────────────────────────────────────────────────────────────
 function update(dt) {
+  shockwaves.forEach(s => s.ttl -= dt);
+  shockwaves = shockwaves.filter(s => s.ttl > 0);
+
   if (state === 'gameover') {
     if (pressed('Space')) initGame();
     particles.forEach(p => p.update(dt));
@@ -368,6 +391,9 @@ function update(dt) {
     bullets.push(...ship.tryShoot());
   }
 
+  // Bomba nova (tecla B)
+  if (pressed('KeyB') && ship.bombs > 0 && !ship.dead) detonateNova();
+
   ship.update(dt);
   bullets.forEach(b => b.update(dt));
   asteroids.forEach(a => a.update(dt));
@@ -389,7 +415,10 @@ function update(dt) {
         newAsteroids.push(...children);
         // Si era el último fragmento de su familia, suelta un power-up
         a.family.alive += children.length - 1;
-        if (a.family.alive === 0) powerups.push(new PowerUp(a.x, a.y));
+        if (a.family.alive === 0) {
+          const kind = Math.random() < BOMB_CHANCE ? 'nova' : 'triple';
+          powerups.push(new PowerUp(a.x, a.y, kind));
+        }
       }
     }
   }
@@ -401,7 +430,8 @@ function update(dt) {
   powerups = powerups.filter(p => !p.dead);
   for (const p of powerups) {
     if (!ship.dead && dist(ship, p) < ship.radius + p.radius) {
-      ship.tripleTimer = 10;
+      if (p.kind === 'nova') ship.bombs = 1;
+      else ship.tripleTimer = 10;
       p.dead = true;
     }
   }
@@ -457,6 +487,12 @@ function drawHUD() {
     ctx.textAlign = 'left';
     ctx.fillText(`TRIPLE  ${Math.ceil(ship.tripleTimer)}s`, 14, 46);
   }
+
+  if (ship.bombs > 0) {
+    ctx.fillStyle = NOVA_COLOR;
+    ctx.textAlign = 'left';
+    ctx.fillText('NOVA LISTA [B]', 14, 66);
+  }
 }
 
 function drawOverlay(title, sub) {
@@ -474,6 +510,14 @@ function draw() {
   ctx.fillRect(0, 0, W, H);
 
   particles.forEach(p => p.draw());
+  for (const s of shockwaves) {
+    const t = 1 - s.ttl / s.life;   // 0 → 1 durante la onda
+    ctx.strokeStyle = `rgba(255,255,255,${(1 - t).toFixed(2)})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 40 + t * 600, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   asteroids.forEach(a => a.draw());
   powerups.forEach(p => p.draw());
   bullets.forEach(b => b.draw());
