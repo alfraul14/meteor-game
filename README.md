@@ -13,6 +13,7 @@ Nave espacial en un campo de asteroides con envolvimiento de bordes (el espacio 
 ## Power-ups
 
 - **Disparo triple** — al destruir un asteroide grande junto con todos sus fragmentos, aparece un ítem. Recógelo con la nave para disparar 3 balas en abanico durante 10 segundos. El ítem desaparece tras 8 segundos si no lo recoges.
+- **Bomba nova** — ítem escaso (aprox. 1 de cada 8 veces que se destruye un asteroide grande con todos sus fragmentos, en lugar del disparo triple). Recógelo y pulsa `B` para destruir de golpe todos los asteroides en pantalla. Es de un solo uso; los asteroides destruidos no se parten ni sueltan ítems. Se conserva al morir o al pasar de nivel.
 
 ## Tecnologías
 
@@ -37,6 +38,7 @@ Luego visita `http://localhost:3000`.
 | `←` `→`   | Rotar nave |
 | `↑`       | Propulsar  |
 | `Espacio` | Disparar   |
+| `B`       | Bomba nova |
 
 ## Puntuación
 
@@ -52,3 +54,4 @@ Luego visita `http://localhost:3000`.
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
 - Power-up de disparo triple con temporizador visible en el HUD
+- Bomba nova de un solo uso con indicador en el HUD

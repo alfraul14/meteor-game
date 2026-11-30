@@ -26,6 +26,8 @@ The whole game is two files: `index.html` (a 800×600 `<canvas>` plus a `<script
 
 **Power-ups.** Every asteroid shares a `family` counter object with its descendants, starting at `{ alive: 1 }` for size-3 asteroids. When one is destroyed, `family.alive += children.length - 1`; when it reaches 0, a `PowerUp` spawns at that spot. The ship picks it up by proximity in `update()` and sets `ship.tripleTimer = 10`. While `tripleTimer > 0`, `Ship.tryShoot()` returns three bullets at ±0.22 rad. `PowerUp` despawns after 8s via `ttl`. `ship.reset()` clears `tripleTimer`, so the effect also ends on level change and death.
 
+**Bomba nova.** `PowerUp` takes a `kind` (`'triple'` or `'nova'`). The family drop picks `'nova'` with probability `BOMB_CHANCE = 0.12`. Picking it up sets `ship.bombs = 1`. Pressing `KeyB` in `playing` (via `pressed('KeyB')`) calls `detonateNova()`, which zeroes `bombs`, scores and explodes every asteroid, clears `asteroids` without splitting, and pushes a `shockwaves` ring for visual feedback. `ship.bombs` is initialized in `Ship.reset()` only when undefined, so it survives death and level change; a new `Ship` in `initGame()` resets it to 0. `shockwaves` ticks down at the top of `update()` in every state.
+
 **Rendering.** Each class (`Bullet`, `Asteroid`, `Ship`, `Particle`, `PowerUp`) has its own `draw()`, which uses `ctx.save()`/`restore()` and a white stroke style. `draw()` renders the entities in order, then `drawHUD()`, then the game-over overlay.
 
 ## Gotchas
